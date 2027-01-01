@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+### Improved
+- The overlay closes right away when you copy. If the copy fails, it comes back with your edit intact.
+- Reshot frees more memory once a screenshot is on screen and after the overlay closes.
+
+### Fixed
+- Pressing the shortcut twice quickly no longer disturbs the capture that is still opening.
+- Linux: the overlay now takes keyboard focus when it opens, so Esc, Enter and the tool keys work without clicking first.
+
 ## 0.3.0
 
 ### New: Automatic updates
