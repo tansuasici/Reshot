@@ -43,7 +43,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          # Not on macOS: that runner uses a personal account, so this would
+          # upload the npm cache of every project on the machine.
+          cache: ${{ runner.os != 'macOS' && 'npm' || '' }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
