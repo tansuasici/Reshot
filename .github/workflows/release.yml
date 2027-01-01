@@ -132,6 +132,9 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_PATH: ${{ steps.notary.outputs.key_path }}
+          # Do not script Finder to arrange the icons in the .dmg window: on our
+          # Mac it does not answer in time. The .dmg works the same without it.
+          TAURI_BUNDLER_DMG_IGNORE_CI: "false"
         with:
           # Empty in a dry run, which makes the action skip every upload.
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
