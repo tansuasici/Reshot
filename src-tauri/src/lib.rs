@@ -29,6 +29,7 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(capture::FrameStore::default())
+        .manage(capture::CaptureGate::default())
         .manage(commands::ClipboardStore::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_frame,

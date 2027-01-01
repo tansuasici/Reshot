@@ -82,6 +82,7 @@ The canonical commands are also declared in `.claude/commands.json`.
 1. **Hotkey or tray** calls `capture::capture_under_cursor()`.
    - Picks the monitor that contains the cursor.
    - Grabs it with xcap as RGBA.
+   - Ignores a second press until the overlay is revealed (`CaptureGate`).
    - Stores the frame (pixels plus the monitor's position, size and scale) in managed state.
 2. **Overlay** runs `overlay::place(rect)`.
    - Resizes, then moves (size first: macOS resizes keep the bottom-left corner fixed) the hidden, pre-created, borderless overlay window to cover that monitor.
@@ -93,7 +94,7 @@ The canonical commands are also declared in `.claude/commands.json`.
 4. **Export** happens in the frontend, then in Rust.
    - The frontend crops the original frame in physical pixels and replays the annotations scaled by the device pixel ratio.
    - It sends the RGBA to `copy_image` (arboard, no encode) or `save_image` (save dialog, then PNG/JPEG encode).
-   - Then it calls `close_overlay`, which hides the window and drops the frame.
+   - Save then calls `close_overlay`, which hides the window and drops the frame. Copy calls it first, so the overlay is gone at once, and shows the overlay again if the clipboard write fails.
 
 ## Critical Files
 

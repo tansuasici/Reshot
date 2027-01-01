@@ -32,7 +32,8 @@ type Drag =
   | { kind: "draw"; annotation: Annotation };
 
 interface State {
-  frame: ipc.Frame | null;
+  /** Size of the frozen frame; its pixels live only in `frameCanvas`. */
+  frame: { width: number; height: number } | null;
   selection: Rect | null;
   annotations: Annotation[];
   tool: Tool | null;
@@ -444,7 +445,32 @@ async function runAction(action: (img: ipc.RgbaImage) => Promise<boolean>): Prom
   }
 }
 
-const copy = () => runAction(async (img) => (await ipc.copyImage(img), true));
+/**
+ * Hide the overlay first so copying feels instant. The edit is kept until the
+ * clipboard has the image: if that fails, the overlay comes back with it.
+ */
+async function copy(): Promise<void> {
+  if (state.busy) return;
+  commitText();
+  const img = exportImage();
+  if (!img) return;
+  const frame = state.frame;
+  state.busy = true;
+  try {
+    await ipc.closeOverlay();
+    await ipc.copyImage(img);
+    // A new capture may have replaced the frame while the overlay was hidden.
+    if (state.frame === frame) reset();
+  } catch (e) {
+    showToast(String(e));
+    if (state.frame === frame) {
+      await ipc.showOverlay();
+      await ipc.revealOverlay();
+    }
+  } finally {
+    state.busy = false;
+  }
+}
 const save = () => runAction((img) => ipc.saveImage(img, defaultFileName()));
 
 function defaultFileName(): string {
@@ -477,10 +503,10 @@ function reset(): void {
   state.selection = null;
   state.annotations = [];
   state.drag = { kind: "none" };
-  frameCanvas.width = 0; // free the frame's memory
-  frameCanvas.height = 0;
+  // Free both full-screen bitmaps; `onCapture` sizes them again.
+  frameCanvas.width = frameCanvas.height = 0;
+  uiCanvas.width = uiCanvas.height = 0;
   placeToolbars();
-  ui.clearRect(0, 0, uiCanvas.width, uiCanvas.height);
 }
 
 function showToast(message: string): void {
@@ -563,7 +589,7 @@ function viewportReady(meta: ipc.FrameMeta): Promise<void> {
 async function onCapture(meta: ipc.FrameMeta): Promise<void> {
   reset();
   const [frame] = await Promise.all([ipc.getFrame(meta), viewportReady(meta)]);
-  state.frame = frame;
+  state.frame = { width: frame.width, height: frame.height };
   frameCanvas.width = frame.width;
   frameCanvas.height = frame.height;
   frameCtx.putImageData(new ImageData(frame.pixels as Uint8ClampedArray<ArrayBuffer>, frame.width, frame.height), 0, 0);
