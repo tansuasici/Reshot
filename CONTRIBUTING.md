@@ -28,6 +28,29 @@ cargo test
 Then try the change in the real app (`npm run tauri dev`), ideally on more than
 one monitor / scale factor if it touches capture or the overlay.
 
+## CI
+
+CI does not run on pull requests from forks: the repo is public and the Linux
+jobs run on a self-hosted runner (label `reshot-ci`, Ubuntu 24.04 x86_64). It
+runs on every push to `main`, and a maintainer can start it for a branch:
+
+```bash
+gh workflow run ci.yml --ref <branch>
+```
+
+The runner's user has no root access, so the system libraries are installed on
+the server once:
+
+```bash
+apt-get install build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
+  libappindicator3-dev librsvg2-dev patchelf libxdo-dev libxcb1-dev \
+  libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev \
+  libgbm-dev clang
+```
+
+The macOS and Windows jobs need GitHub-hosted runners. They run only while the
+repository variable `HOSTED_RUNNERS` is `true`.
+
 ## Guidelines
 
 - Keep pull requests small and focused; one change per PR.

@@ -1,9 +1,14 @@
 name: CI
 
+# No `pull_request` trigger: the repo is public and Linux runs on our own
+# server. To check a branch of this repo, run this workflow on it by hand.
 on:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -14,7 +19,8 @@ env:
 
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, reshot-ci]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,25 +30,45 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-  rust:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+  rust-linux:
+    runs-on: [self-hosted, reshot-ci]
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: src-tauri
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
+      # The Tauri system libraries are installed on the server (see CONTRIBUTING.md).
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # tauri::generate_context! needs the frontend dist folder to exist.
+      - name: Stub frontend dist
         working-directory: .
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
-            libxdo-dev libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev \
-            libwayland-dev libegl-dev libgbm-dev clang
+        shell: bash
+        run: mkdir -p dist && touch dist/index.html
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  # GitHub-hosted runners. Off until the repository variable HOSTED_RUNNERS is
+  # `true`, because they cannot start while the account's billing is locked.
+  rust-desktop:
+    if: vars.HOSTED_RUNNERS == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
