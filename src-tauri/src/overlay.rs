@@ -3,7 +3,7 @@
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::capture::{FrameStore, MonitorRect};
+use crate::capture::{CaptureGate, FrameStore, MonitorRect};
 use crate::error::{Error, Result};
 use crate::platform;
 
@@ -62,6 +62,7 @@ pub fn show(app: &AppHandle) -> Result<()> {
 pub fn reveal(app: &AppHandle) -> Result<()> {
     let win = window(app)?;
     platform::set_overlay_opaque(&win, true);
+    app.state::<CaptureGate>().finish();
     win.set_focus()?;
     Ok(())
 }
@@ -70,6 +71,7 @@ pub fn reveal(app: &AppHandle) -> Result<()> {
 pub fn hide(app: &AppHandle) -> Result<()> {
     window(app)?.hide()?;
     app.state::<FrameStore>().clear();
+    app.state::<CaptureGate>().finish();
     platform::return_focus(app);
     Ok(())
 }

@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -68,6 +68,37 @@ impl FrameStore {
     }
 }
 
+/// How long a capture may take to reach the screen before a new one is allowed
+/// anyway, so a frontend that never answers cannot disable the hotkey.
+const PENDING_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Lets one capture run at a time, from the key press until the overlay is
+/// revealed. Until then the overlay is not reported visible, so a second press
+/// would replace the frame the first one is still loading.
+#[derive(Default)]
+pub struct CaptureGate(Mutex<Option<Instant>>);
+
+impl CaptureGate {
+    /// Claim the gate at `now`; `false` while another capture holds it.
+    fn try_begin(&self, now: Instant) -> bool {
+        let Ok(mut started) = self.0.lock() else {
+            return false;
+        };
+        if started.is_some_and(|t| now.saturating_duration_since(t) < PENDING_TIMEOUT) {
+            return false;
+        }
+        *started = Some(now);
+        true
+    }
+
+    /// The capture is on screen, failed or was dismissed.
+    pub fn finish(&self) {
+        if let Ok(mut started) = self.0.lock() {
+            *started = None;
+        }
+    }
+}
+
 /// Event the overlay listens to; payload is [`FrameMeta`].
 pub const CAPTURE_READY: &str = "capture-ready";
 
@@ -78,11 +109,19 @@ pub fn trigger(app: &AppHandle) {
     if overlay::is_visible(app) {
         return; // never capture our own overlay
     }
+    if !app.state::<CaptureGate>().try_begin(Instant::now()) {
+        return; // the previous press is still on its way to the screen
+    }
     let app = app.clone();
-    std::thread::spawn(move || match capture_under_cursor(&app) {
-        Ok(()) => {}
-        Err(Error::PermissionDenied) => on_permission_denied(),
-        Err(e) => eprintln!("[reshot] {e}"),
+    std::thread::spawn(move || {
+        let Err(e) = capture_under_cursor(&app) else {
+            return; // `overlay::reveal` opens the gate again
+        };
+        app.state::<CaptureGate>().finish();
+        match e {
+            Error::PermissionDenied => on_permission_denied(),
+            e => eprintln!("[reshot] {e}"),
+        }
     });
 }
 
@@ -147,4 +186,29 @@ fn primary_monitor() -> Result<Monitor> {
         .into_iter()
         .find(|m| m.is_primary().unwrap_or(false))
         .ok_or_else(|| Error::Capture("no monitor found".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gate_rejects_a_second_press_until_finished() {
+        let gate = CaptureGate::default();
+        let now = Instant::now();
+        assert!(gate.try_begin(now));
+        assert!(!gate.try_begin(now + Duration::from_millis(100)));
+        gate.finish();
+        assert!(gate.try_begin(now + Duration::from_millis(200)));
+    }
+
+    #[test]
+    fn gate_reopens_after_the_timeout() {
+        let gate = CaptureGate::default();
+        let now = Instant::now();
+        assert!(gate.try_begin(now));
+        assert!(gate.try_begin(now + PENDING_TIMEOUT));
+        // The late claim holds the gate like any other.
+        assert!(!gate.try_begin(now + PENDING_TIMEOUT));
+    }
 }
