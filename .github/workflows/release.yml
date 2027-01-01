@@ -19,7 +19,8 @@ jobs:
             args: --target aarch64-apple-darwin
           - platform: macos-latest
             args: --target x86_64-apple-darwin
-          - platform: windows-latest
+          # Our own PC, started by hand for a release (see CONTRIBUTING.md).
+          - platform: reshot-windows
             args: ""
           - platform: ubuntu-24.04
             args: ""
