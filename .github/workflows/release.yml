@@ -30,6 +30,11 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+      # The bundler needs Apple's own tools. Python, for one, can install an
+      # `xattr` that comes earlier in PATH and has no `-r`.
+      - name: Put Apple's tools first in PATH
+        if: runner.os == 'macOS'
+        run: echo /usr/bin >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
