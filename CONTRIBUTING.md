@@ -43,18 +43,22 @@ the server once:
 
 ```bash
 apt-get install build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
-  libappindicator3-dev librsvg2-dev patchelf libxdo-dev libxcb1-dev \
+  libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libxcb1-dev \
   libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev \
-  libgbm-dev clang
+  libgbm-dev clang xdg-utils file
 ```
 
 The macOS and Windows jobs need GitHub-hosted runners. They run only while the
 repository variable `HOSTED_RUNNERS` is `true`.
 
-Releases build the Windows installers on a self-hosted runner (label
-`reshot-windows`). It is not a service: start it by hand before pushing a tag,
-and stop it with Ctrl+C when the release is done. Git's `bash` has to come
-before the WSL one in `PATH`:
+Releases build on self-hosted runners only: Linux on `reshot-ci`, Mac on
+`reshot-mac` (Apple silicon, with Xcode) and Windows on `reshot-windows`. The
+last two are not services: start them by hand before pushing a tag, and stop them
+with Ctrl+C when the release is done. To try the builds without publishing
+anything, run `gh workflow run release.yml --ref <branch>`.
+
+On the Mac, run `./run.sh`. On Windows, Git's `bash` has to come before the WSL
+one in `PATH`:
 
 ```powershell
 $env:Path = 'C:\Program Files\Git\bin;' + $env:Path
