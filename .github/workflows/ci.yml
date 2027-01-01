@@ -16,6 +16,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Cache downloads sometimes hang on our server. Give up after a minute, not
+  # the default ten; the build then runs without the cache.
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
 
 jobs:
   frontend:
